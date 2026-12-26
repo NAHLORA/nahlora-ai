@@ -298,7 +298,6 @@ th{color:var(--muted)}
       message("Create your first store to get started.");
       return;
     }
-
     storeId = data[0].id;
     select.value = storeId;
     $("workspace").classList.remove("hidden");
@@ -306,24 +305,53 @@ th{color:var(--muted)}
   }
 
   async function createStore() {
-    const name = $("newStoreName").value.trim();
-    if (name.length < 2) return message("Enter a store name.","error");
+  const name = $("newStoreName").value.trim();
 
-    const {data,error} = await db.from("stores")
-      .insert({name,created_by:user.id}).select("id").single();
+  if (name.length < 2)
+    return message("Enter a store name.","error");
 
-    if (error) return message(error.message,"error");
+  message("Verifying your account...");
 
-    $("newStoreName").value = "";
-    $("newStoreArea").classList.add("hidden");
-    await loadStores();
-    if (data) {
-      $("storeSelect").value = data.id;
-      storeId = data.id;
-      await loadWorkspace();
-    }
-    message("Store created successfully.","success");
+  const { data: authData, error: authError } =
+    await db.auth.getUser();
+
+  if (authError || !authData.user) {
+    return message(
+      "Your session is invalid. Please sign out and sign in again.",
+      "error"
+    );
   }
+
+  const currentUser = authData.user;
+
+  message("Creating your store...");
+
+  const { data, error } = await db
+    .from("stores")
+    .insert({
+      name: name,
+      created_by: currentUser.id
+    })
+    .select("id")
+    .single();
+
+  if (error)
+    return message(error.message,"error");
+
+  user = currentUser;
+  $("newStoreName").value = "";
+  $("newStoreArea").classList.add("hidden");
+
+  await loadStores();
+
+  if (data) {
+    $("storeSelect").value = data.id;
+    storeId = data.id;
+    await loadWorkspace();
+  }
+
+  message("Store created successfully.","success");
+}
 
   async function loadWorkspace() {
     if (!storeId) return;
