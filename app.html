@@ -1,0 +1,639 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101812">
+<title>OrderFlow — RILVANQ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg:#101812;--panel:#17231b;--panel2:#1d2b21;
+  --lime:#c7f36b;--text:#f4f6ef;--muted:#a1afa2;
+  --line:#344338;--red:#ff7777;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+header{height:75px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5%;gap:15px}
+.logo{font-size:23px;font-weight:900;letter-spacing:2px}
+.logo span{color:var(--lime)}
+header a{color:var(--muted);text-decoration:none;font-size:13px}
+.container{width:min(1150px,92%);margin:35px auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:23px;margin-bottom:20px}
+h1,h2,h3{margin-top:0}
+h1{font-size:30px}
+h2{font-size:20px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+input,select,textarea{
+  width:100%;padding:12px;margin:7px 0 15px;
+  background:#101812;color:white;border:1px solid var(--line);
+  border-radius:9px;outline:none
+}
+input:focus,select:focus,textarea:focus{border-color:var(--lime)}
+label{font-size:13px;color:#dce5d8}
+.btn{border:0;border-radius:9px;padding:12px 17px;font-weight:bold}
+.primary{background:var(--lime);color:#172016}
+.secondary{background:#29392d;color:white;border:1px solid var(--line)}
+.danger{background:#492727;color:#ffb2b2}
+button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.stat{background:var(--panel2);padding:20px;border-radius:12px;border:1px solid var(--line)}
+.stat strong{display:block;font-size:28px;color:var(--lime);margin-top:9px}
+.tabs{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px}
+.tabs button.active{background:var(--lime);color:#172016}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);font-size:13px}
+th{color:var(--muted)}
+.table-wrap{overflow-x:auto}
+.status{color:var(--lime);font-weight:bold}
+.error{color:#ff9292}
+.success{color:var(--lime)}
+.hidden{display:none!important}
+#message{margin:15px 0;font-size:14px;white-space:pre-wrap}
+.auth{max-width:450px;margin:65px auto}
+.empty{padding:25px;text-align:center;color:var(--muted)}
+.item-line{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center}
+.item-line input{margin:5px 0}
+@media(max-width:700px){
+ .grid{grid-template-columns:1fr}
+ .container{margin:20px auto}
+ header{padding:0 4%}
+ .item-line{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">RILVANQ<span>.</span></div>
+  <a href="https://rilvanq.github.io">Company website ↗</a>
+</header>
+
+<div id="message" class="container"></div>
+
+<section id="authScreen" class="auth panel">
+  <h1>Welcome to <span style="color:var(--lime)">OrderFlow.</span></h1>
+  <p class="muted">Manage your store operations in one place.</p>
+
+  <label>Email address</label>
+  <input id="authEmail" type="email" placeholder="you@example.com" autocomplete="email">
+
+  <label>Password</label>
+  <input id="authPassword" type="password" placeholder="Your password" autocomplete="current-password">
+
+  <button class="btn primary" id="loginBtn" style="width:100%">Sign in</button>
+  <button class="btn secondary" id="signupBtn" style="width:100%;margin-top:10px">Create account</button>
+  <p class="muted small">Use your email to create an account or sign in.</p>
+</section>
+
+<section id="appScreen" class="container hidden">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h1>OrderFlow Dashboard</h1>
+      <p class="muted">Your business, organized.</p>
+    </div>
+    <button class="btn secondary" id="logoutBtn">Sign out</button>
+  </div>
+
+  <section class="panel">
+    <label for="storeSelect">Active store</label>
+    <div class="row">
+      <select id="storeSelect"></select>
+      <button class="btn secondary" id="newStoreBtn">+ New store</button>
+    </div>
+    <div id="newStoreArea" class="hidden">
+      <label>Store name</label>
+      <input id="newStoreName" placeholder="My online store">
+      <button class="btn primary" id="createStoreBtn">Create store</button>
+    </div>
+  </section>
+
+  <div id="workspace" class="hidden">
+    <div class="grid">
+      <div class="stat"><span class="muted">Total orders</span><strong id="totalOrders">0</strong></div>
+      <div class="stat"><span class="muted">Pending orders</span><strong id="pendingOrders">0</strong></div>
+      <div class="stat"><span class="muted">Revenue</span><strong id="revenue">$0.00</strong></div>
+    </div>
+
+    <section class="panel" style="margin-top:20px">
+      <div class="tabs">
+        <button class="btn secondary active" data-tab="orders">Orders</button>
+        <button class="btn secondary" data-tab="products">Products</button>
+        <button class="btn secondary" data-tab="customers">Customers</button>
+      </div>
+
+      <div id="ordersTab">
+        <h2>Orders</h2>
+        <button class="btn primary" id="showOrderForm">+ New order</button>
+        <input id="orderSearch" placeholder="Search orders or customers...">
+
+        <div id="orderForm" class="panel hidden">
+          <h3>Create an order</h3>
+          <label>Order number</label>
+          <input id="orderNumber" placeholder="ORD-1001">
+
+          <label>Customer</label>
+          <select id="orderCustomer">
+            <option value="">No customer selected</option>
+          </select>
+
+          <h3>Order items</h3>
+          <div id="orderItems"></div>
+          <button class="btn secondary" id="addItemBtn" type="button">+ Add item</button>
+          <p class="muted">The total is calculated automatically from the order items.</p>
+
+          <label>Currency</label>
+          <select id="orderCurrency">
+            <option>USD</option><option>EUR</option>
+            <option>GBP</option><option>ILS</option>
+          </select>
+
+          <label>Notes</label>
+          <textarea id="orderNotes" rows="2"></textarea>
+          <button class="btn primary" id="saveOrderBtn">Save order</button>
+          <button class="btn secondary" id="cancelOrderBtn">Cancel</button>
+        </div>
+
+        <div class="table-wrap" style="margin-top:20px">
+          <table>
+            <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="productsTab" class="hidden">
+        <h2>Products</h2>
+        <div class="panel">
+          <label>Product name</label><input id="productName" placeholder="Product name">
+          <label>SKU</label><input id="productSku" placeholder="Optional SKU">
+          <div class="row">
+            <div><label>Price</label><input id="productPrice" type="number" min="0" step="0.01" value="0"></div>
+            <div><label>Stock</label><input id="productStock" type="number" min="0" step="1" value="0"></div>
+          </div>
+          <button class="btn primary" id="saveProductBtn">Add product</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>SKU</th><th>Price</th><th>Stock</th><th>Action</th></tr></thead>
+          <tbody id="productsBody"></tbody>
+        </table></div>
+      </div>
+
+      <div id="customersTab" class="hidden">
+        <h2>Customers</h2>
+        <div class="panel">
+          <label>Customer name</label><input id="customerName" placeholder="Full name">
+          <label>Email</label><input id="customerEmail" type="email" placeholder="Email address">
+          <label>Phone</label><input id="customerPhone" placeholder="Phone number">
+          <button class="btn primary" id="saveCustomerBtn">Add customer</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Action</th></tr></thead>
+          <tbody id="customersBody"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<script>
+(() => {
+  // Add your Supabase project URL and Publishable key here.
+  const SUPABASE_URL = "https://keasmuwrjxferoxefnps.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_-DLlBqrEyWgMmMw1aYHODw_x_jMRQh8";
+
+  if (!window.supabase || SUPABASE_URL.startsWith("YOUR_") ||
+      SUPABASE_KEY.startsWith("YOUR_")) {
+    document.getElementById("message").textContent =
+      "Configuration needed: add your Supabase project URL and Publishable key in app.html.";
+    return;
+  }
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = id => document.getElementById(id);
+
+  let user = null;
+  let storeId = null;
+  let orders = [];
+  let products = [];
+  let customers = [];
+
+  function message(text, type = "") {
+    $("message").textContent = text;
+    $("message").className = "container " + type;
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    })[c]);
+  }
+
+  function money(value, currency = "USD") {
+    return new Intl.NumberFormat("en-US", {
+      style:"currency",currency
+    }).format(Number(value || 0));
+  }
+
+  function showAuth() {
+    $("authScreen").classList.remove("hidden");
+    $("appScreen").classList.add("hidden");
+  }
+
+  function showApp() {
+    $("authScreen").classList.add("hidden");
+    $("appScreen").classList.remove("hidden");
+  }
+
+  async function signIn() {
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    if (!email || !password) return message("Enter your email and password.","error");
+
+    message("Signing in...");
+    const {error} = await db.auth.signInWithPassword({email,password});
+    if (error) message(error.message,"error");
+  }
+
+  async function signUp() {
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    if (!email || password.length < 8)
+      return message("Enter a valid email and a password of at least 8 characters.","error");
+
+    message("Creating your account...");
+    const {data,error} = await db.auth.signUp({email,password});
+    if (error) return message(error.message,"error");
+
+    if (!data.session)
+      message("Account created. Check your email to confirm your account, then sign in.","success");
+    else message("Account created successfully.","success");
+  }
+
+  async function loadStores() {
+    const {data,error} = await db.from("stores")
+      .select("id,name").order("created_at",{ascending:true});
+
+    if (error) return message(error.message,"error");
+
+    const select = $("storeSelect");
+    select.innerHTML = "";
+
+    (data || []).forEach(store => {
+      const option = document.createElement("option");
+      option.value = store.id;
+      option.textContent = store.name;
+      select.appendChild(option);
+    });
+
+    if (!data || data.length === 0) {
+      storeId = null;
+      $("workspace").classList.add("hidden");
+      $("newStoreArea").classList.remove("hidden");
+      message("Create your first store to get started.");
+      return;
+    }
+
+    storeId = data[0].id;
+    select.value = storeId;
+    $("workspace").classList.remove("hidden");
+    await loadWorkspace();
+  }
+
+  async function createStore() {
+    const name = $("newStoreName").value.trim();
+    if (name.length < 2) return message("Enter a store name.","error");
+
+    const {data,error} = await db.from("stores")
+      .insert({name,created_by:user.id}).select("id").single();
+
+    if (error) return message(error.message,"error");
+
+    $("newStoreName").value = "";
+    $("newStoreArea").classList.add("hidden");
+    await loadStores();
+    if (data) {
+      $("storeSelect").value = data.id;
+      storeId = data.id;
+      await loadWorkspace();
+    }
+    message("Store created successfully.","success");
+  }
+
+  async function loadWorkspace() {
+    if (!storeId) return;
+
+    const results = await Promise.all([
+      db.from("orders").select("*").eq("store_id",storeId).order("created_at",{ascending:false}),
+      db.from("products").select("*").eq("store_id",storeId).order("created_at",{ascending:false}),
+      db.from("customers").select("*").eq("store_id",storeId).order("created_at",{ascending:false})
+    ]);
+
+    for (const result of results) {
+      if (result.error) return message(result.error.message,"error");
+    }
+
+    orders = results[0].data || [];
+    products = results[1].data || [];
+    customers = results[2].data || [];
+
+    renderDashboard();
+    renderOrders();
+    renderProducts();
+    renderCustomers();
+    fillCustomerOptions();
+  }
+
+  function renderDashboard() {
+    $("totalOrders").textContent = orders.length;
+    $("pendingOrders").textContent = orders.filter(o =>
+      ["New","Processing"].includes(o.status)).length;
+
+    const revenue = orders.filter(o => o.status !== "Cancelled")
+      .reduce((sum,o) => sum + Number(o.total_amount || 0),0);
+
+    $("revenue").textContent = money(revenue);
+  }
+
+  function renderOrders() {
+    const query = $("orderSearch").value.toLowerCase();
+    const body = $("ordersBody");
+    body.innerHTML = "";
+
+    const filtered = orders.filter(o => {
+      const customer = customers.find(c => c.id === o.customer_id);
+      return (o.order_number + " " + (customer?.name || "") + " " + o.status)
+        .toLowerCase().includes(query);
+    });
+
+    if (!filtered.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">No orders found.</td></tr>';
+      return;
+    }
+
+    filtered.forEach(o => {
+      const customer = customers.find(c => c.id === o.customer_id);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${escapeHTML(o.order_number)}</td>
+        <td>${escapeHTML(customer?.name || "—")}</td>
+        <td>${money(o.total_amount,o.currency)}</td>
+        <td><select data-status="${escapeHTML(o.id)}">
+          ${["New","Processing","Shipped","Completed","Cancelled"].map(s =>
+            `<option ${s===o.status?"selected":""}>${s}</option>`).join("")}
+        </select></td>
+        <td><button class="btn danger" data-delete-order="${escapeHTML(o.id)}">Delete</button></td>`;
+      body.appendChild(tr);
+    });
+  }
+
+  function renderProducts() {
+    $("productsBody").innerHTML = products.length ? products.map(p => `
+      <tr>
+        <td>${escapeHTML(p.name)}</td>
+        <td>${escapeHTML(p.sku || "—")}</td>
+        <td>${money(p.price)}</td>
+        <td>${p.stock}</td>
+        <td><button class="btn danger" data-delete-product="${escapeHTML(p.id)}">Delete</button></td>
+      </tr>`).join("") :
+      '<tr><td colspan="5" class="empty">No products yet.</td></tr>';
+  }
+
+  function renderCustomers() {
+    $("customersBody").innerHTML = customers.length ? customers.map(c => `
+      <tr>
+        <td>${escapeHTML(c.name)}</td>
+        <td>${escapeHTML(c.email || "—")}</td>
+        <td>${escapeHTML(c.phone || "—")}</td>
+        <td><button class="btn danger" data-delete-customer="${escapeHTML(c.id)}">Delete</button></td>
+      </tr>`).join("") :
+      '<tr><td colspan="4" class="empty">No customers yet.</td></tr>';
+  }
+
+  function fillCustomerOptions() {
+    $("orderCustomer").innerHTML =
+      '<option value="">No customer selected</option>' +
+      customers.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("");
+  }
+
+  async function saveProduct() {
+    const name = $("productName").value.trim();
+    const price = Number($("productPrice").value);
+    const stock = Number($("productStock").value);
+    const sku = $("productSku").value.trim() || null;
+
+    if (!name || !Number.isFinite(price) || price < 0 ||
+        !Number.isInteger(stock) || stock < 0)
+      return message("Enter valid product details.","error");
+
+    const {error} = await db.from("products").insert({
+      store_id:storeId,name,sku,price,stock
+    });
+    if (error) return message(error.message,"error");
+
+    $("productName").value = "";
+    $("productSku").value = "";
+    $("productPrice").value = "0";
+    $("productStock").value = "0";
+    await loadWorkspace();
+    message("Product added.","success");
+  }
+
+  async function saveCustomer() {
+    const name = $("customerName").value.trim();
+    if (!name) return message("Enter a customer name.","error");
+
+    const {error} = await db.from("customers").insert({
+      store_id:storeId,
+      name,
+      email:$("customerEmail").value.trim() || null,
+      phone:$("customerPhone").value.trim() || null
+    });
+
+    if (error) return message(error.message,"error");
+
+    $("customerName").value = "";
+    $("customerEmail").value = "";
+    $("customerPhone").value = "";
+    await loadWorkspace();
+    message("Customer added.","success");
+  }
+
+  function addOrderItem() {
+    const line = document.createElement("div");
+    line.className = "item-line";
+    line.innerHTML = `
+      <select class="item-product">
+        <option value="">Select product</option>
+        ${products.filter(p => p.is_active).map(p =>
+          `<option value="${escapeHTML(p.id)}" data-name="${escapeHTML(p.name)}" data-price="${p.price}">
+            ${escapeHTML(p.name)}
+          </option>`).join("")}
+      </select>
+      <input class="item-quantity" type="number" min="1" step="1" value="1" aria-label="Quantity">
+      <input class="item-price" type="number" min="0" step="0.01" placeholder="Unit price">
+      <button type="button" class="btn danger remove-item">×</button>`;
+    line.querySelector(".item-product").addEventListener("change",e => {
+      const opt = e.target.selectedOptions[0];
+      if (opt.dataset.price) line.querySelector(".item-price").value = opt.dataset.price;
+    });
+    line.querySelector(".remove-item").addEventListener("click",() => line.remove());
+    $("orderItems").appendChild(line);
+  }
+
+  async function saveOrder() {
+    const orderNumber = $("orderNumber").value.trim();
+    if (!orderNumber) return message("Enter an order number.","error");
+
+    const lines = [...$("orderItems").querySelectorAll(".item-line")].map(line => {
+      const select = line.querySelector(".item-product");
+      const opt = select.selectedOptions[0];
+      return {
+        product_id:select.value || null,
+        product_name:opt?.dataset.name || "",
+        quantity:Number(line.querySelector(".item-quantity").value),
+        unit_price:Number(line.querySelector(".item-price").value)
+      };
+    });
+
+    if (!lines.length || lines.some(l =>
+      !l.product_name || !Number.isInteger(l.quantity) || l.quantity < 1 ||
+      !Number.isFinite(l.unit_price) || l.unit_price < 0))
+      return message("Add at least one valid product item.","error");
+
+    const orderData = {
+      store_id:storeId,
+      customer_id:$("orderCustomer").value || null,
+      order_number:orderNumber,
+      currency:$("orderCurrency").value,
+      notes:$("orderNotes").value.trim() || null
+    };
+
+    const {data,error} = await db.from("orders")
+      .insert(orderData).select("id").single();
+
+    if (error) return message(error.message,"error");
+
+    const items = lines.map(line => ({
+      store_id:storeId,
+      order_id:data.id,
+      product_id:line.product_id,
+      product_name:line.product_name,
+      quantity:line.quantity,
+      unit_price:line.unit_price
+    }));
+
+    const result = await db.from("order_items").insert(items);
+    if (result.error) {
+      await db.from("orders").delete().eq("id",data.id).eq("store_id",storeId);
+      return message("Could not save order items: " + result.error.message,"error");
+    }
+
+    $("orderNumber").value = "";
+    $("orderNotes").value = "";
+    $("orderItems").innerHTML = "";
+    $("orderForm").classList.add("hidden");
+    await loadWorkspace();
+    message("Order created successfully.","success");
+  }
+
+  async function updateStatus(id,status) {
+    const {error} = await db.from("orders").update({status})
+      .eq("id",id).eq("store_id",storeId);
+    if (error) return message(error.message,"error");
+    await loadWorkspace();
+    message("Order status updated.","success");
+  }
+
+  async function deleteRecord(table,id) {
+    if (!confirm("Are you sure you want to delete this record?")) return;
+    const {error} = await db.from(table).delete()
+      .eq("id",id).eq("store_id",storeId);
+    if (error) return message(error.message,"error");
+    await loadWorkspace();
+    message("Record deleted.","success");
+  }
+
+  $("loginBtn").addEventListener("click",signIn);
+  $("signupBtn").addEventListener("click",signUp);
+  $("logoutBtn").addEventListener("click",async () => {
+    const {error} = await db.auth.signOut();
+    if (error) message(error.message,"error");
+  });
+
+  $("newStoreBtn").addEventListener("click",() =>
+    $("newStoreArea").classList.toggle("hidden"));
+  $("createStoreBtn").addEventListener("click",createStore);
+  $("storeSelect").addEventListener("change",async e => {
+    storeId = e.target.value;
+    await loadWorkspace();
+  });
+
+  $("showOrderForm").addEventListener("click",() => {
+    $("orderForm").classList.remove("hidden");
+    $("orderItems").innerHTML = "";
+    addOrderItem();
+  });
+  $("addItemBtn").addEventListener("click",addOrderItem);
+  $("saveOrderBtn").addEventListener("click",saveOrder);
+  $("cancelOrderBtn").addEventListener("click",() => $("orderForm").classList.add("hidden"));
+  $("saveProductBtn").addEventListener("click",saveProduct);
+  $("saveCustomerBtn").addEventListener("click",saveCustomer);
+  $("orderSearch").addEventListener("input",renderOrders);
+
+  document.querySelectorAll("[data-tab]").forEach(button => {
+    button.addEventListener("click",() => {
+      document.querySelectorAll("[data-tab]").forEach(b => b.classList.remove("active"));
+      button.classList.add("active");
+      ["orders","products","customers"].forEach(tab =>
+        $(tab+"Tab").classList.toggle("hidden",tab !== button.dataset.tab));
+    });
+  });
+
+  document.addEventListener("change",e => {
+    if (e.target.matches("[data-status]"))
+      updateStatus(e.target.dataset.status,e.target.value);
+  });
+
+  document.addEventListener("click",e => {
+    const target = e.target;
+    if (target.matches("[data-delete-order]"))
+      deleteRecord("orders",target.dataset.deleteOrder);
+    if (target.matches("[data-delete-product]"))
+      deleteRecord("products",target.dataset.deleteProduct);
+    if (target.matches("[data-delete-customer]"))
+      deleteRecord("customers",target.dataset.deleteCustomer);
+  });
+
+  async function initialize() {
+    const {data,error} = await db.auth.getSession();
+    if (error) return message(error.message,"error");
+    if (data.session) {
+      user = data.session.user;
+      showApp();
+      await loadStores();
+    } else showAuth();
+  }
+
+  db.auth.onAuthStateChange((event,session) => {
+    if (event === "SIGNED_OUT") {
+      user = null;
+      storeId = null;
+      showAuth();
+    } else if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+      user = session.user;
+      showApp();
+      setTimeout(() => loadStores(),0);
+    }
+  });
+
+  initialize();
+})();
+</script>
+</body>
+</html>
