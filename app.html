@@ -323,7 +323,8 @@ th{color:var(--muted)}
   }
 
   const currentUser = authData.user;
-
+console.log("Authenticated user ID:", currentUser.id);
+console.log("Session user ID:", (await db.auth.getSession()).data.session?.user?.id);
   message("Creating your store...");
 
   const { data, error } = await db
