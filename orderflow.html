@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OrderFlow | RILVANQ</title>
+<style>
+:root {
+  --bg:#0b1220; --panel:#121d30; --border:#26354c;
+  --text:#f4f7fb; --muted:#91a0b5; --accent:#b7f36b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Arial,sans-serif}
+header{padding:22px 6%;border-bottom:1px solid var(--border);
+display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:23px;font-weight:bold}
+.logo span{color:var(--accent)}
+main{max-width:1150px;margin:38px auto;padding:0 20px}
+h1{margin-bottom:8px;font-size:32px}
+.muted{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);
+gap:15px;margin:28px 0}
+.card,.panel{background:var(--panel);border:1px solid var(--border);
+border-radius:13px;padding:20px}
+.stat-number{font-size:27px;font-weight:bold;margin-top:12px}
+.toolbar{display:flex;justify-content:space-between;gap:12px;
+flex-wrap:wrap;margin-bottom:15px}
+input,select{background:#0b1526;color:white;border:1px solid var(--border);
+border-radius:8px;padding:12px;width:100%;outline:none}
+button{border:0;border-radius:8px;padding:12px 17px;
+font-weight:bold;cursor:pointer}
+.primary{background:var(--accent);color:#101a0a}
+.danger{background:#45212b;color:#ffb5c0}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:15px 10px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-size:12px}
+.table-wrap{overflow-x:auto}
+.status{background:#243a30;color:#b7f36b;padding:6px 9px;
+border-radius:20px;font-size:12px}
+.modal{display:none;position:fixed;inset:0;background:#000a;
+align-items:center;justify-content:center;padding:15px}
+.modal-box{background:var(--panel);border:1px solid var(--border);
+border-radius:14px;padding:24px;width:100%;max-width:430px}
+.modal-box input,.modal-box select{margin:8px 0 14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:650px){
+.stats{grid-template-columns:1fr}
+h1{font-size:26px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">RILVANQ <span>OrderFlow.</span></div>
+  <span class="muted">Business Dashboard</span>
+</header>
+<main>
+  <h1>Order Management</h1>
+  <p class="muted">Manage your store orders in one simple place.</p>
+
+  <section class="stats">
+    <div class="card">
+      <div class="muted">Total Orders</div>
+      <div class="stat-number" id="total">0</div>
+    </div>
+    <div class="card">
+      <div class="muted">Pending Orders</div>
+      <div class="stat-number" id="pending">0</div>
+    </div>
+    <div class="card">
+      <div class="muted">Total Revenue</div>
+      <div class="stat-number" id="revenue">$0.00</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <input id="search" placeholder="Search customer or product..." style="max-width:300px">
+      <button class="primary" onclick="openForm()">+ Add New Order</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Customer</th><th>Product</th><th>Price</th>
+          <th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="orders"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="muted">No orders yet. Add your first order.</p>
+  </section>
+  <p class="muted" style="text-align:center;margin-top:25px">
+    RILVANQ OrderFlow · Your business, in control.
+  </p>
+</main>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h2 id="formTitle">New Order</h2>
+    <form id="orderForm">
+      <label>Customer Name</label>
+      <input id="customer" required placeholder="Customer name">
+      <label>Product</label>
+      <input id="product" required placeholder="Product name">
+      <label>Price ($)</label>
+      <input id="price" type="number" min="0" step="0.01" required placeholder="0.00">
+      <label>Status</label>
+      <select id="status">
+        <option>New</option>
+        <option>Processing</option>
+        <option>Shipped</option>
+        <option>Completed</option>
+      </select>
+      <div class="actions">
+        <button class="primary" type="submit">Save Order</button>
+        <button type="button" onclick="closeForm()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+let orders = JSON.parse(localStorage.getItem("rilvanq_orders") || "[]");
+let editing = null;
+
+const $ = id => document.getElementById(id);
+
+function save() {
+  localStorage.setItem("rilvanq_orders", JSON.stringify(orders));
+  render();
+}
+
+function render() {
+  $("total").textContent = orders.length;
+  $("pending").textContent = orders.filter(o =>
+    o.status !== "Completed").length;
+  $("revenue").textContent = "$" + orders.reduce((sum,o) =>
+    sum + Number(o.price),0).toFixed(2);
+
+  const query = $("search").value.toLowerCase();
+  const filtered = orders.filter(o =>
+    o.customer.toLowerCase().includes(query) ||
+    o.product.toLowerCase().includes(query));
+
+  $("orders").innerHTML = filtered.map(o => `
+    <tr>
+      <td>${escapeHTML(o.customer)}</td>
+      <td>${escapeHTML(o.product)}</td>
+      <td>$${Number(o.price).toFixed(2)}</td>
+      <td><span class="status">${escapeHTML(o.status)}</span></td>
+      <td><div class="actions">
+        <button onclick="editOrder('${o.id}')">Edit</button>
+        <button class="danger" onclick="deleteOrder('${o.id}')">Delete</button>
+      </div></td>
+    </tr>`).join("");
+
+  $("empty").style.display = filtered.length ? "none" : "block";
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function openForm() {
+  editing = null;
+  $("orderForm").reset();
+  $("formTitle").textContent = "New Order";
+  $("modal").style.display = "flex";
+}
+
+function closeForm() {
+  $("modal").style.display = "none";
+}
+
+function editOrder(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  editing = id;
+  $("customer").value = o.customer;
+  $("product").value = o.product;
+  $("price").value = o.price;
+  $("status").value = o.status;
+  $("formTitle").textContent = "Edit Order";
+  $("modal").style.display = "flex";
+}
+
+function deleteOrder(id) {
+  if (!confirm("Delete this order?")) return;
+  orders = orders.filter(o => o.id !== id);
+  save();
+}
+
+$("orderForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const data = {
+    id: editing || String(Date.now()),
+    customer: $("customer").value.trim(),
+    product: $("product").value.trim(),
+    price: Number($("price").value),
+    status: $("status").value
+  };
+  if (editing) {
+    orders = orders.map(o => o.id === editing ? data : o);
+  } else {
+    orders.push(data);
+  }
+  save();
+  closeForm();
+});
+
+$("search").addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
