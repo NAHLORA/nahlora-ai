@@ -357,39 +357,6 @@ async function createStore() {
 }
 
   const currentUser = authData.user;
-console.log("Authenticated user ID:", currentUser.id);
-console.log("Session user ID:", (await db.auth.getSession()).data.session?.user?.id);
-  message("Creating your store...");
-
-   const { data, error } = await db
-    .from("stores")
-    .insert({
-      name: name,
-      created_by: currentUser.id
-    })
-    .select("id,name,created_by")
-    .single();
-
-  console.log("Store insert result:", { data, error });
-
-  if (error)
-    return message(error.message,"error");
-
-  user = currentUser;
-  $("newStoreName").value = "";
-  $("newStoreArea").classList.add("hidden");
-
-  await loadStores();
-
-  if (data) {
-    $("storeSelect").value = data.id;
-    storeId = data.id;
-    await loadWorkspace();
-  }
-
-  message("Store created successfully.","success");
-}
-
   async function loadWorkspace() {
     if (!storeId) return;
 
