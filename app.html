@@ -211,7 +211,6 @@ th{color:var(--muted)}
       SUPABASE_KEY.startsWith("YOUR_")) {
     document.getElementById("message").textContent =
       "Configuration needed: add your Supabase project URL and Publishable key in app.html.";
-    return;
   }
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -229,6 +228,7 @@ th{color:var(--muted)}
   }
 
   function escapeHTML(value) {
+    return;
     return String(value ?? "").replace(/[&<>"']/g, c => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     })[c]);
@@ -327,14 +327,16 @@ console.log("Authenticated user ID:", currentUser.id);
 console.log("Session user ID:", (await db.auth.getSession()).data.session?.user?.id);
   message("Creating your store...");
 
-  const { data, error } = await db
+   const { data, error } = await db
     .from("stores")
     .insert({
       name: name,
       created_by: currentUser.id
     })
-    .select("id")
+    .select("id,name,created_by")
     .single();
+
+  console.log("Store insert result:", { data, error });
 
   if (error)
     return message(error.message,"error");
