@@ -244,7 +244,6 @@ window.checkSession = async function () {
   }
 
   function escapeHTML(value) {
-    return;
     return String(value ?? "").replace(/[&<>"']/g, c => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     })[c]);
@@ -319,24 +318,43 @@ window.checkSession = async function () {
     $("workspace").classList.remove("hidden");
     await loadWorkspace();
   }
-
-  async function createStore() {
+async function createStore() {
   const name = $("newStoreName").value.trim();
 
   if (name.length < 2)
-    return message("Enter a store name.","error");
+    return message("Enter a store name.", "error");
 
-  message("Verifying your account...");
+  message("Creating your store...");
 
   const { data: authData, error: authError } =
     await db.auth.getUser();
 
-  if (authError || !authData.user) {
-    return message(
-      "Your session is invalid. Please sign out and sign in again.",
-      "error"
-    );
+  if (authError || !authData.user)
+    return message("Please sign in again.", "error");
+
+  const { data: storeIdResult, error } = await db.rpc(
+    "create_store",
+    { p_name: name }
+  );
+
+  if (error) {
+    console.error("Create store error:", error);
+    return message(error.message, "error");
   }
+
+  user = authData.user;
+  storeId = storeIdResult;
+
+  $("newStoreName").value = "";
+  $("newStoreArea").classList.add("hidden");
+
+  await loadStores();
+
+  $("storeSelect").value = storeId;
+  await loadWorkspace();
+
+  message("Store created successfully.", "success");
+}
 
   const currentUser = authData.user;
 console.log("Authenticated user ID:", currentUser.id);
