@@ -214,6 +214,21 @@ th{color:var(--muted)}
   }
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+window.db = db;
+window.checkSession = async function () {
+  const { data, error } = await db.auth.getSession();
+  if (error) return console.log("Session error:", error.message);
+
+  const token = data.session?.access_token;
+  if (!token) return console.log("No active session");
+
+  const payload = JSON.parse(atob(token.split(".")[1]));
+  console.log("Session check:", {
+    role: payload.role,
+    userId: payload.sub
+  });
+};
   window.db = db;
   const $ = id => document.getElementById(id);
 
